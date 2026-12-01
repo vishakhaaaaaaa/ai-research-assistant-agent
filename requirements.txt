@@ -1,0 +1,6 @@
+google-genai
+ddgs
+pydantic
+python-dotenv
+pytest
+flask
