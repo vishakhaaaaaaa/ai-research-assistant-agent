@@ -4,6 +4,14 @@ A cute, tool-using AI research assistant built with Python and Flask.
 
 StudyBuddy AI accepts a user goal, creates a step-by-step plan, uses available tools to complete tasks, handles tool failures through a retry mechanism, and presents the results in a friendly web interface.
 
+<img width="942" height="412" alt="image" src="https://github.com/user-attachments/assets/fc156930-fafd-491f-81ef-b3d89074830b" />
+<img width="923" height="352" alt="image" src="https://github.com/user-attachments/assets/d5086133-d034-47ab-86dc-c249a2562c76" />
+<img width="935" height="379" alt="image" src="https://github.com/user-attachments/assets/cf8ad9f1-eca3-4139-b9a2-bc247ff89d34" />
+<img width="909" height="428" alt="image" src="https://github.com/user-attachments/assets/f6d6fec2-906a-4e43-b054-f2a234e699df" />
+
+
+
+
 ## Features
 
 - Accepts high-level goals from the user
