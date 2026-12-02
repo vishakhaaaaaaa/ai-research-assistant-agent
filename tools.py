@@ -67,9 +67,9 @@ def calculator(expression):
 
 def _clean_search_query(query):
     """Remove demo/control phrases and generic request wording from search terms."""
-    cleaned = re.sub(r"(?i)test\\s+recovery\\s*:?"," ",query or "")
-    cleaned = re.sub(r"(?i)simulate\\s+failure"," ",cleaned)
-    cleaned = re.sub(r"(?i)\\bofficial documentation\\b"," ",cleaned)
+    cleaned = re.sub(r"(?i)test\s+recovery\s*:?"," ",query or "")
+    cleaned = re.sub(r"(?i)simulate\s+failure"," ",cleaned)
+    cleaned = re.sub(r"(?i)\bofficial documentation\b"," ",cleaned)
     cleaned = re.sub(r"[^a-zA-Z0-9+.# -]", " ", cleaned)
     words = [word for word in cleaned.split() if word.lower() not in _STOP_WORDS]
     return " ".join(words).strip() or (query or "").strip()
