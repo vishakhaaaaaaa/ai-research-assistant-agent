@@ -1,360 +1,340 @@
-
-import re
 import json
+import re
 
 from tools import calculator, web_search
+from planner import create_plan as generate_llm_plan
+
+
+def _fallback_plan(goal, expression):
+    """Create a small deterministic plan if the LLM planner is unavailable."""
+    steps = []
+
+    if expression:
+        steps.append({
+            "task": f"Calculate {expression}",
+            "tool": "calculator",
+            "input": expression
+        })
+
+    # Conservative fallback: use web search for non-math goals too.
+    if not expression or any(
+        word in goal.lower()
+        for word in ("research", "search", "find", "explain", "information",
+                     "summarize", "what", "who", "when", "why", "how")
+    ):
+        steps.append({
+            "task": "Search the web for information relevant to the goal",
+            "tool": "web_search",
+            "input": goal
+        })
+
+    if not steps:
+        steps.append({
+            "task": "Search the web for information relevant to the goal",
+            "tool": "web_search",
+            "input": goal
+        })
+
+    steps.append({
+        "task": "Prepare a structured report from the tool results",
+        "tool": "none",
+        "input": ""
+    })
+
+    return steps
+
+
+def _extract_expression(text):
+    """Extract a simple arithmetic expression from a goal or planned input."""
+    match = re.search(
+        r"(?<![\w.])\d+(?:\.\d+)?\s*[+\-*/%]\s*\d+(?:\.\d+)?(?![\w.])",
+        text or ""
+    )
+    return match.group(0) if match else None
 
 
 def create_plan(goal):
     """
-    A simple goal-based agent that:
-    1. Creates a visible plan
-    2. Executes calculator and web-search tools
-    3. Recovers from search failures
-    4. Returns a structured JSON report
+    Plan and execute a user goal with visible reasoning trace, tool calls,
+    bounded search recovery, and a structured JSON report.
     """
+
+    if not isinstance(goal, str) or not goal.strip():
+        return json.dumps({
+            "agent": "AI Research Assistant",
+            "goal": goal,
+            "status": "needs_more_information",
+            "plan": [],
+            "execution_log": [],
+            "tool_results": {},
+            "recovery_log": [],
+            "summary": "Please provide a non-empty goal."
+        }, indent=2)
+
+    goal = goal.strip()
+    goal_lower = goal.lower()
 
     print("\n" + "=" * 50)
     print("AI RESEARCH ASSISTANT")
     print("=" * 50)
 
-    goal_lower = goal.lower()
-
     execution_log = []
-    plan = []
     tool_results = {}
     recovery_log = []
 
-    # -------------------------------------------------
-    # Step 1: Identify tasks from the user's goal
-    # -------------------------------------------------
+    expression = _extract_expression(goal)
 
-    calculation_match = re.search(
-        r"\d+(?:\.\d+)?\s*[\+\-\*/]\s*\d+(?:\.\d+)?",
-        goal
-    )
-
-    expression = (
-        calculation_match.group(0)
-        if calculation_match
-        else None
-    )
-
-    research_requested = any(
-        word in goal_lower
-        for word in [
-            "research",
-            "search",
-            "find",
-            "information",
-            "explain",
-            "python",
-            "java",
-            "summarize"
-        ]
-    )
-
-    # Detect deliberate failure demonstration
+    # Assignment demo: intentionally fail the first search to demonstrate recovery.
     simulate_failure = (
         "simulate failure" in goal_lower
         or "test recovery" in goal_lower
     )
 
-    # -------------------------------------------------
-    # Step 2: Create a plan
-    # -------------------------------------------------
+    # Ask the LLM to plan; retain a deterministic fallback for API errors.
+    try:
+        planned_steps = generate_llm_plan(goal)
+        planner_used = "gemini"
+    except Exception as error:
+        print(f"LLM planner unavailable: {error}")
+        print("Using rule-based fallback planner.")
+        planned_steps = _fallback_plan(goal, expression)
+        planner_used = "rule_based_fallback"
 
-    if expression:
-        plan.append(
-            f"Use calculator tool to evaluate: {expression}"
-        )
+    # Validate the plan again at the execution boundary.
+    allowed_tools = {"web_search", "calculator", "none"}
+    validated_steps = []
 
-    if research_requested:
-        plan.append(
-            "Search the web for relevant information"
-        )
+    for step in planned_steps[:5]:
+        if not isinstance(step, dict):
+            continue
 
-    if not plan:
-        plan.append(
-            "Analyze the goal and identify suitable tools"
-        )
+        tool_name = step.get("tool")
+        task = str(step.get("task", "")).strip()
+        tool_input = str(step.get("input", "")).strip()
 
-    if research_requested:
-        plan.append(
-            "Check search results and recover if search fails"
-        )
+        if tool_name not in allowed_tools or not task:
+            continue
 
-    plan.append(
-        "Prepare a structured final report"
-    )
+        if tool_name == "calculator":
+            tool_input = _extract_expression(tool_input) or expression or tool_input
+
+        if tool_name == "web_search" and not tool_input:
+            tool_input = goal
+
+        validated_steps.append({
+            "task": task,
+            "tool": tool_name,
+            "input": tool_input
+        })
+
+    if not validated_steps:
+        validated_steps = _fallback_plan(goal, expression)
+        planner_used = "rule_based_fallback"
 
     print("\nPLANNING TRACE")
     print("-" * 50)
+    for index, step in enumerate(validated_steps, start=1):
+        print(
+            f"Step {index}: {step['task']} "
+            f"[tool={step['tool']}, input={step['input']}]"
+        )
 
-    for index, step in enumerate(plan, start=1):
-        print(f"Step {index}: {step}")
+    # Execute the tools selected by the planner, not keyword-based conditions.
+    search_failure_injected = False
+    tool_execution_statuses = []
 
-    # -------------------------------------------------
-    # Step 3: Execute calculator tool
-    # -------------------------------------------------
+    for index, step in enumerate(validated_steps, start=1):
+        tool_name = step["tool"]
+        task = step["task"]
+        tool_input = step["input"]
 
-    if expression:
-        print("\n[TOOL] Calculator")
+        if tool_name == "none":
+            execution_log.append({
+                "step": index,
+                "task": task,
+                "tool": "none",
+                "status": "completed",
+                "message": "Reasoning/summarization step recorded."
+            })
+            continue
 
         execution_log.append({
-            "step": "Calculator",
+            "step": index,
+            "task": task,
+            "tool": tool_name,
             "status": "started",
-            "input": expression
+            "input": tool_input
         })
 
-        try:
-            calculation = calculator(expression)
+        print(f"\n[TOOL] {tool_name}: {tool_input}")
+
+        if tool_name == "calculator":
+            try:
+                calculation = calculator(tool_input)
+            except Exception as error:
+                calculation = {"success": False, "error": str(error)}
 
             if calculation.get("success"):
-                calculation_result = calculation.get("result")
-
-                tool_results["calculator"] = {
-                    "expression": expression,
-                    "result": calculation_result
+                result_item = {
+                    "task": task,
+                    "expression": tool_input,
+                    "result": calculation.get("result")
                 }
-
+                tool_results.setdefault("calculator", []).append(result_item)
                 execution_log.append({
-                    "step": "Calculator",
+                    "step": index,
+                    "tool": "calculator",
                     "status": "success",
-                    "output": calculation_result
+                    "output": calculation.get("result")
                 })
-
-                print(
-                    f"Calculator result: "
-                    f"{expression} = {calculation_result}"
-                )
-
+                tool_execution_statuses.append("success")
+                print(f"Calculator result: {calculation.get('result')}")
             else:
-                error_message = calculation.get(
-                    "error",
-                    "Unknown calculator error"
-                )
-
-                tool_results["calculator"] = {
+                error_message = calculation.get("error", "Calculator failed")
+                tool_results.setdefault("calculator", []).append({
+                    "task": task,
+                    "expression": tool_input,
                     "error": error_message
-                }
-
+                })
                 execution_log.append({
-                    "step": "Calculator",
+                    "step": index,
+                    "tool": "calculator",
                     "status": "failed",
                     "error": error_message
                 })
+                tool_execution_statuses.append("failed")
+            continue
 
-                print(f"Calculator failed: {error_message}")
+        if tool_name == "web_search":
+            search_query = tool_input or goal
+            search = None
 
-        except Exception as error:
-            tool_results["calculator"] = {
-                "error": str(error)
-            }
-
-            execution_log.append({
-                "step": "Calculator",
-                "status": "failed",
-                "error": str(error)
-            })
-
-            print(f"Calculator exception: {error}")
-
-    # -------------------------------------------------
-    # Step 4: Execute web search tool
-    # -------------------------------------------------
-
-    if research_requested:
-        print("\n[TOOL] Web Search")
-
-        # Create a cleaner search query
-        search_query = re.sub(
-            r"\b(research|search|find information about|"
-            r"calculate|please|and calculate)\b",
-            "",
-            goal,
-            flags=re.IGNORECASE
-        )
-
-        if expression:
-            search_query = search_query.replace(
-                expression,
-                ""
-            )
-
-        search_query = search_query.strip()
-
-        if not search_query:
-            search_query = goal
-
-        # ---------------------------------------------
-        # First attempt
-        # ---------------------------------------------
-
-        execution_log.append({
-            "step": "Web Search",
-            "status": "started",
-            "query": search_query
-        })
-
-        search = None
-
-        # Deliberately simulate one failure for testing
-        if simulate_failure:
-            print(
-                "Simulated failure: "
-                "first search attempt failed intentionally."
-            )
-
-            recovery_log.append({
-                "failure": "Deliberately simulated search failure",
-                "recovery": "Retrying with an alternate query"
-            })
-
-            execution_log.append({
-                "step": "Web Search",
-                "status": "simulated_failure",
-                "message": "Failure injected for recovery testing"
-            })
-
-        else:
-            try:
-                search = web_search(search_query)
-
-            except Exception as error:
+            # Inject exactly one failure for the requested recovery demo.
+            if simulate_failure and not search_failure_injected:
+                search_failure_injected = True
                 search = {
                     "success": False,
-                    "error": str(error)
+                    "error": "Intentional failure injection for recovery test"
                 }
+                execution_log.append({
+                    "step": index,
+                    "tool": "web_search",
+                    "status": "simulated_failure",
+                    "query": search_query
+                })
+                recovery_log.append({
+                    "failure": "First search attempt intentionally failed",
+                    "recovery": "Retry with an alternate query"
+                })
+            else:
+                try:
+                    search = web_search(search_query)
+                except Exception as error:
+                    search = {"success": False, "error": str(error)}
 
-        # ---------------------------------------------
-        # Recovery / retry
-        # ---------------------------------------------
-
-        search_has_results = (
-            search is not None
-            and search.get("success")
-            and search.get("results")
-        )
-
-        if not search_has_results:
-            print(
-                "Search failed or returned no results. "
-                "Trying recovery..."
+            search_ok = (
+                search
+                and search.get("success")
+                and bool(search.get("results"))
             )
 
-            alternate_query = search_query + " official documentation"
-
-            recovery_log.append({
-                "failure": (
-                    "Search failed or returned no results"
-                    if not simulate_failure
-                    else "Simulated first-attempt failure"
-                ),
-                "recovery": "Retry search with alternate query",
-                "retry_query": alternate_query
-            })
-
-            execution_log.append({
-                "step": "Web Search Recovery",
-                "status": "retrying",
-                "query": alternate_query
-            })
-
-            try:
-                search = web_search(alternate_query)
-
-            except Exception as error:
-                search = {
-                    "success": False,
-                    "error": str(error)
-                }
-
-        # ---------------------------------------------
-        # Store search output
-        # ---------------------------------------------
-
-        if (
-            search
-            and search.get("success")
-            and search.get("results")
-        ):
-            formatted_results = []
-
-            for item in search["results"][:5]:
-                formatted_results.append({
-                    "title": item.get("title", "Untitled"),
-                    "url": item.get("url", ""),
-                    "snippet": item.get("snippet", "")
+            if not search_ok:
+                alternate_query = f"{search_query} official documentation".strip()
+                execution_log.append({
+                    "step": index,
+                    "tool": "web_search",
+                    "status": "retrying",
+                    "query": alternate_query
+                })
+                recovery_log.append({
+                    "failure": search.get("error", "Search returned no results")
+                    if search else "Search did not return a response",
+                    "recovery": "Retry once with an alternate query",
+                    "retry_query": alternate_query
                 })
 
-            tool_results["web_search"] = {
-                "query": search_query,
-                "results": formatted_results
-            }
+                try:
+                    search = web_search(alternate_query)
+                except Exception as error:
+                    search = {"success": False, "error": str(error)}
 
-            execution_log.append({
-                "step": "Web Search",
-                "status": "success",
-                "results_found": len(formatted_results)
-            })
+                search_ok = (
+                    search
+                    and search.get("success")
+                    and bool(search.get("results"))
+                )
 
-            print(
-                f"Web search completed. "
-                f"Found {len(formatted_results)} results."
-            )
+            if search_ok:
+                formatted_results = [
+                    {
+                        "title": item.get("title") or "Untitled",
+                        "url": item.get("url") or "",
+                        "snippet": item.get("snippet") or ""
+                    }
+                    for item in search["results"][:5]
+                ]
+                tool_results.setdefault("web_search", []).append({
+                    "task": task,
+                    "query": search_query,
+                    "results": formatted_results
+                })
+                execution_log.append({
+                    "step": index,
+                    "tool": "web_search",
+                    "status": "success",
+                    "results_found": len(formatted_results)
+                })
+                tool_execution_statuses.append("success")
+                print(f"Search completed: {len(formatted_results)} results.")
+            else:
+                error_message = (
+                    search.get("error", "No results after retry")
+                    if search else "Search failed without a response"
+                )
+                tool_results.setdefault("web_search", []).append({
+                    "task": task,
+                    "query": search_query,
+                    "error": error_message,
+                    "results": []
+                })
+                execution_log.append({
+                    "step": index,
+                    "tool": "web_search",
+                    "status": "failed_after_retry",
+                    "error": error_message
+                })
+                tool_execution_statuses.append("failed")
 
-        else:
-            error_message = (
-                search.get("error", "No results found")
-                if search
-                else "Search could not be completed"
-            )
-
-            tool_results["web_search"] = {
-                "query": search_query,
-                "error": error_message,
-                "results": []
-            }
-
-            execution_log.append({
-                "step": "Web Search",
-                "status": "failed_after_retry",
-                "error": error_message
-            })
-
-            print(
-                "Web search could not be completed "
-                "even after retry."
-            )
-
-    # -------------------------------------------------
-    # Step 5: Prepare final structured report
-    # -------------------------------------------------
-
-    if tool_results:
+    if not tool_execution_statuses:
+        final_status = "completed" if validated_steps else "needs_more_information"
+    elif all(status == "success" for status in tool_execution_statuses):
         final_status = "completed"
+    elif any(status == "success" for status in tool_execution_statuses):
+        final_status = "partially_completed"
     else:
-        final_status = "needs_more_information"
+        final_status = "failed"
+
+    summary_by_status = {
+        "completed": "All selected tool tasks completed successfully.",
+        "partially_completed": "Some tasks completed, but one or more tools failed.",
+        "failed": "The selected tool tasks failed, including after recovery attempts.",
+        "needs_more_information": "The agent could not create an executable plan."
+    }
 
     report = {
         "agent": "AI Research Assistant",
         "goal": goal,
         "status": final_status,
-        "plan": plan,
+        "planner": planner_used,
+        "plan": validated_steps,
         "execution_log": execution_log,
         "tool_results": tool_results,
         "recovery_log": recovery_log,
-        "summary": (
-            "The agent completed the available tasks."
-            if final_status == "completed"
-            else "The agent could not identify a suitable tool."
-        )
+        "summary": summary_by_status[final_status]
     }
 
     print("\nFINAL REPORT")
     print("-" * 50)
     print(json.dumps(report, indent=2, default=str))
 
-    # Return JSON text so the existing website can display it
     return json.dumps(report, indent=2, default=str)
