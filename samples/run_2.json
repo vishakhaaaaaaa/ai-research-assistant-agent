@@ -1,0 +1,140 @@
+{
+  "agent": "StudyBuddy AI",
+  "goal": "Research Rust programming language simulate failure",
+  "status": "completed",
+  "summary": "Completed all 1 task.",
+  "planner": "heuristic",
+  "plan": [
+    "Search the web for 'Rust programming language'",
+    "Read the best search result for more detail"
+  ],
+  "steps": [
+    {
+      "id": 1,
+      "description": "Search the web for 'Rust programming language'",
+      "tool": "web_search",
+      "args": {
+        "query": "Rust programming language"
+      },
+      "status": "success",
+      "attempts": 2,
+      "error": ""
+    },
+    {
+      "id": 2,
+      "description": "Read the best search result for more detail",
+      "tool": "fetch_url",
+      "args": {
+        "url": "$top_url"
+      },
+      "status": "success",
+      "attempts": 1,
+      "error": ""
+    }
+  ],
+  "final_answer": "Extractive summary (no LLM configured, so snippets are shown as retrieved):\n- [MOCK] Overview of Rust programming language: Mock snippet: a short overview about Rust programming language. (https://example.com/overview)\n- [MOCK] Rust programming language - key facts: Mock snippet: key facts and recent developments in Rust programming language. (https://example.com/facts)\n- Page excerpt: [MOCK PAGE] Placeholder page text used for offline demos.",
+  "sources": [
+    "https://example.com/overview",
+    "https://example.com/facts"
+  ],
+  "tool_results": {
+    "web_search": {
+      "query": "Rust programming language",
+      "source_tool": "web_search",
+      "results": [
+        {
+          "title": "[MOCK] Overview of Rust programming language",
+          "url": "https://example.com/overview",
+          "snippet": "Mock snippet: a short overview about Rust programming language."
+        },
+        {
+          "title": "[MOCK] Rust programming language - key facts",
+          "url": "https://example.com/facts",
+          "snippet": "Mock snippet: key facts and recent developments in Rust programming language."
+        }
+      ]
+    }
+  },
+  "recovery_log": [
+    {
+      "failed_step": 1,
+      "error": "[injected fault] web_search timed out",
+      "action": "retry same call with backoff"
+    }
+  ],
+  "execution_log": [
+    {
+      "t": "11:34:44",
+      "event": "goal",
+      "goal": "Research Rust programming language simulate failure",
+      "planner": "heuristic"
+    },
+    {
+      "t": "11:34:44",
+      "event": "plan",
+      "steps": [
+        "1. Search the web for 'Rust programming language' [web_search]",
+        "2. Read the best search result for more detail [fetch_url]"
+      ]
+    },
+    {
+      "t": "11:34:44",
+      "event": "tool_call",
+      "step": 1,
+      "tool": "web_search",
+      "args": {
+        "query": "Rust programming language"
+      },
+      "attempt": 1
+    },
+    {
+      "t": "11:34:44",
+      "event": "observation",
+      "step": 1,
+      "status": "error",
+      "error": "[injected fault] web_search timed out",
+      "retryable": true
+    },
+    {
+      "t": "11:34:44",
+      "event": "recovery",
+      "step": 1,
+      "action": "transient error -> retrying (attempt 2)"
+    },
+    {
+      "t": "11:34:45",
+      "event": "tool_call",
+      "step": 1,
+      "tool": "web_search",
+      "args": {
+        "query": "Rust programming language"
+      },
+      "attempt": 2
+    },
+    {
+      "t": "11:34:45",
+      "event": "observation",
+      "step": 1,
+      "status": "ok",
+      "summary": "2 results"
+    },
+    {
+      "t": "11:34:45",
+      "event": "tool_call",
+      "step": 2,
+      "tool": "fetch_url",
+      "args": {
+        "url": "https://example.com/overview"
+      },
+      "attempt": 1
+    },
+    {
+      "t": "11:34:45",
+      "event": "observation",
+      "step": 2,
+      "status": "ok",
+      "summary": "read 57 chars from https://example.com/overview"
+    }
+  ],
+  "duration_s": 0.5
+}

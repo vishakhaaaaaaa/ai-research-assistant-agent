@@ -1,5 +1,4 @@
-
-from tools import calculator
+from tools import calculator, fetch_url
 
 
 def test_addition():
@@ -14,64 +13,28 @@ def test_division():
     assert result["result"] == 20
 
 
-def test_invalid_expression():
+def test_parentheses_and_precedence():
+    assert calculator("(15 + 25) * 2")["result"] == 80
+    assert calculator("2 + 3 * 4")["result"] == 14
+
+
+def test_invalid_expression_is_rejected():
     result = calculator("__import__('os')")
     assert result["success"] is False
+    assert result["retryable"] is False
 
 
 def test_division_by_zero():
     result = calculator("10 / 0")
     assert result["success"] is False
+    assert "zero" in result["error"].lower()
 
 
-def test_web_search_cleans_demo_phrases_and_filters_irrelevant_results(monkeypatch):
-    import tools
-
-    captured = {}
-
-    class FakeDDGS:
-        def text(self, query, max_results):
-            captured["query"] = query
-            return [
-                {
-                    "title": "Adult videos",
-                    "href": "https://example-porn.test/",
-                    "body": "porn videos"
-                },
-                {
-                    "title": "Java trends and language updates",
-                    "href": "https://example.com/java-trends",
-                    "body": "Latest Java ecosystem trends and updates."
-                }
-            ]
-
-    monkeypatch.setattr(tools, "DDGS", FakeDDGS)
-
-    result = tools.web_search(
-        "Test recovery: research the latest Java trends and provide a short report."
-    )
-
-    assert "test recovery" not in captured["query"].lower()
-    assert result["success"] is True
-    assert len(result["results"]) == 1
-    assert "Java" in result["results"][0]["title"]
+def test_huge_exponent_blocked():
+    assert calculator("9 ** 99")["success"] is False
 
 
-def test_web_search_returns_failure_when_no_relevant_results(monkeypatch):
-    import tools
-
-    class FakeDDGS:
-        def text(self, query, max_results):
-            return [
-                {
-                    "title": "Unrelated speed test",
-                    "href": "https://speedtest.example/",
-                    "body": "Internet bandwidth testing"
-                }
-            ]
-
-    monkeypatch.setattr(tools, "DDGS", FakeDDGS)
-    result = tools.web_search("Generative AI trends 2026")
-
-    assert result["success"] is False
-    assert result["results"] == []
+def test_fetch_url_blocks_private_and_bad_schemes():
+    assert fetch_url("file:///etc/passwd")["success"] is False
+    assert fetch_url("http://127.0.0.1:8000/")["success"] is False
+    assert fetch_url("http://localhost/")["success"] is False

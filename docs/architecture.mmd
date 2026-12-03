@@ -1,0 +1,22 @@
+flowchart TD
+    U["User goal<br/>(Web UI / CLI)"] --> A["Agent.run()"]
+    A --> P["Planner<br/>LLM (Gemini) or Heuristic fallback"]
+    P -->|"validated ordered steps"| Q["Step queue"]
+    Q --> X["Execute step<br/>resolve args, call tool"]
+    X --> T{"Tools registry"}
+    T --> C["calculator<br/>(AST, no eval)"]
+    T --> S["web_search<br/>(DuckDuckGo)"]
+    T --> F["fetch_url<br/>(SSRF-safe)"]
+    T --> W["wikipedia_summary"]
+    C & S & F & W --> V{"Validate result"}
+    V -->|ok| Q
+    V -->|"transient error"| R["Retry with backoff<br/>(max 2 attempts)"]
+    R --> X
+    V -->|"failed / empty"| RP["Replan: rephrase query,<br/>switch tool (budget: 3)"]
+    RP -->|"new step"| Q
+    RP -->|"nothing left"| D["Mark failed,<br/>continue with rest"]
+    D --> Q
+    Q -->|"queue empty"| SY["Synthesize answer<br/>(LLM or extractive)"]
+    SY --> RPT["Report: status, plan, steps,<br/>trace, recovery log, sources"]
+    RPT --> U
+    FI["FaultInjector<br/>(deliberate failures)"] -.-> X

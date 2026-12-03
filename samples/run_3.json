@@ -1,0 +1,245 @@
+{
+  "agent": "StudyBuddy AI",
+  "goal": "Research solid state batteries simulate hard failure",
+  "status": "completed",
+  "summary": "Completed all 1 task.",
+  "planner": "heuristic",
+  "plan": [
+    "Search the web for 'solid state batteries'",
+    "Read the best search result for more detail"
+  ],
+  "steps": [
+    {
+      "id": 1,
+      "description": "Search the web for 'solid state batteries'",
+      "tool": "web_search",
+      "args": {
+        "query": "solid state batteries"
+      },
+      "status": "failed",
+      "attempts": 2,
+      "error": "[injected fault] web_search timed out"
+    },
+    {
+      "id": 3,
+      "description": "Retry search with a rephrased query 'solid state batteries overview'",
+      "tool": "web_search",
+      "args": {
+        "query": "solid state batteries overview"
+      },
+      "status": "failed",
+      "attempts": 2,
+      "error": "[injected fault] web_search timed out"
+    },
+    {
+      "id": 4,
+      "description": "Fall back to Wikipedia for 'solid state batteries'",
+      "tool": "wikipedia_summary",
+      "args": {
+        "topic": "solid state batteries"
+      },
+      "status": "success",
+      "attempts": 1,
+      "error": ""
+    },
+    {
+      "id": 2,
+      "description": "Read the best search result for more detail",
+      "tool": "fetch_url",
+      "args": {
+        "url": "$top_url"
+      },
+      "status": "success",
+      "attempts": 1,
+      "error": ""
+    }
+  ],
+  "final_answer": "Extractive summary (no LLM configured, so snippets are shown as retrieved):\n- [MOCK] solid state batteries (Wikipedia): Mock encyclopedia summary of solid state batteries. (https://en.wikipedia.org/wiki/Mock)\n- Page excerpt: [MOCK PAGE] Placeholder page text used for offline demos.",
+  "sources": [
+    "https://en.wikipedia.org/wiki/Mock"
+  ],
+  "tool_results": {
+    "web_search": {
+      "query": "solid state batteries",
+      "source_tool": "wikipedia_summary",
+      "results": [
+        {
+          "title": "[MOCK] solid state batteries (Wikipedia)",
+          "url": "https://en.wikipedia.org/wiki/Mock",
+          "snippet": "Mock encyclopedia summary of solid state batteries."
+        }
+      ]
+    }
+  },
+  "recovery_log": [
+    {
+      "failed_step": 1,
+      "error": "[injected fault] web_search timed out",
+      "action": "retry same call with backoff"
+    },
+    {
+      "failed_step": 1,
+      "error": "[injected fault] web_search timed out",
+      "action": "Retry search with a rephrased query 'solid state batteries overview'"
+    },
+    {
+      "failed_step": 3,
+      "error": "[injected fault] web_search timed out",
+      "action": "retry same call with backoff"
+    },
+    {
+      "failed_step": 3,
+      "error": "[injected fault] web_search timed out",
+      "action": "Fall back to Wikipedia for 'solid state batteries'"
+    }
+  ],
+  "execution_log": [
+    {
+      "t": "11:34:45",
+      "event": "goal",
+      "goal": "Research solid state batteries simulate hard failure",
+      "planner": "heuristic"
+    },
+    {
+      "t": "11:34:45",
+      "event": "plan",
+      "steps": [
+        "1. Search the web for 'solid state batteries' [web_search]",
+        "2. Read the best search result for more detail [fetch_url]"
+      ]
+    },
+    {
+      "t": "11:34:45",
+      "event": "tool_call",
+      "step": 1,
+      "tool": "web_search",
+      "args": {
+        "query": "solid state batteries"
+      },
+      "attempt": 1
+    },
+    {
+      "t": "11:34:45",
+      "event": "observation",
+      "step": 1,
+      "status": "error",
+      "error": "[injected fault] web_search timed out",
+      "retryable": true
+    },
+    {
+      "t": "11:34:45",
+      "event": "recovery",
+      "step": 1,
+      "action": "transient error -> retrying (attempt 2)"
+    },
+    {
+      "t": "11:34:45",
+      "event": "tool_call",
+      "step": 1,
+      "tool": "web_search",
+      "args": {
+        "query": "solid state batteries"
+      },
+      "attempt": 2
+    },
+    {
+      "t": "11:34:45",
+      "event": "observation",
+      "step": 1,
+      "status": "error",
+      "error": "[injected fault] web_search timed out",
+      "retryable": true
+    },
+    {
+      "t": "11:34:45",
+      "event": "replan",
+      "failed_step": 1,
+      "error": "[injected fault] web_search timed out",
+      "new_step": "Retry search with a rephrased query 'solid state batteries overview' [web_search]"
+    },
+    {
+      "t": "11:34:45",
+      "event": "tool_call",
+      "step": 3,
+      "tool": "web_search",
+      "args": {
+        "query": "solid state batteries overview"
+      },
+      "attempt": 1
+    },
+    {
+      "t": "11:34:45",
+      "event": "observation",
+      "step": 3,
+      "status": "error",
+      "error": "[injected fault] web_search timed out",
+      "retryable": true
+    },
+    {
+      "t": "11:34:45",
+      "event": "recovery",
+      "step": 3,
+      "action": "transient error -> retrying (attempt 2)"
+    },
+    {
+      "t": "11:34:46",
+      "event": "tool_call",
+      "step": 3,
+      "tool": "web_search",
+      "args": {
+        "query": "solid state batteries overview"
+      },
+      "attempt": 2
+    },
+    {
+      "t": "11:34:46",
+      "event": "observation",
+      "step": 3,
+      "status": "error",
+      "error": "[injected fault] web_search timed out",
+      "retryable": true
+    },
+    {
+      "t": "11:34:46",
+      "event": "replan",
+      "failed_step": 3,
+      "error": "[injected fault] web_search timed out",
+      "new_step": "Fall back to Wikipedia for 'solid state batteries' [wikipedia_summary]"
+    },
+    {
+      "t": "11:34:46",
+      "event": "tool_call",
+      "step": 4,
+      "tool": "wikipedia_summary",
+      "args": {
+        "topic": "solid state batteries"
+      },
+      "attempt": 1
+    },
+    {
+      "t": "11:34:46",
+      "event": "observation",
+      "step": 4,
+      "status": "ok",
+      "summary": "1 results"
+    },
+    {
+      "t": "11:34:46",
+      "event": "tool_call",
+      "step": 2,
+      "tool": "fetch_url",
+      "args": {
+        "url": "https://en.wikipedia.org/wiki/Mock"
+      },
+      "attempt": 1
+    },
+    {
+      "t": "11:34:46",
+      "event": "observation",
+      "step": 2,
+      "status": "ok",
+      "summary": "read 57 chars from https://en.wikipedia.org/wiki/Mock"
+    }
+  ],
+  "duration_s": 1.0
+}

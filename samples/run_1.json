@@ -1,0 +1,150 @@
+{
+  "agent": "StudyBuddy AI",
+  "goal": "Research quantum computing and calculate 12 * 7",
+  "status": "completed",
+  "summary": "Completed all 2 tasks.",
+  "planner": "heuristic",
+  "plan": [
+    "Calculate 12 * 7",
+    "Search the web for 'quantum computing'",
+    "Read the best search result for more detail"
+  ],
+  "steps": [
+    {
+      "id": 1,
+      "description": "Calculate 12 * 7",
+      "tool": "calculator",
+      "args": {
+        "expression": "12 * 7"
+      },
+      "status": "success",
+      "attempts": 1,
+      "error": ""
+    },
+    {
+      "id": 2,
+      "description": "Search the web for 'quantum computing'",
+      "tool": "web_search",
+      "args": {
+        "query": "quantum computing"
+      },
+      "status": "success",
+      "attempts": 1,
+      "error": ""
+    },
+    {
+      "id": 3,
+      "description": "Read the best search result for more detail",
+      "tool": "fetch_url",
+      "args": {
+        "url": "$top_url"
+      },
+      "status": "success",
+      "attempts": 1,
+      "error": ""
+    }
+  ],
+  "final_answer": "Extractive summary (no LLM configured, so snippets are shown as retrieved):\n- **12 * 7 = 84**\n- [MOCK] Overview of quantum computing: Mock snippet: a short overview about quantum computing. (https://example.com/overview)\n- [MOCK] quantum computing - key facts: Mock snippet: key facts and recent developments in quantum computing. (https://example.com/facts)\n- Page excerpt: [MOCK PAGE] Placeholder page text used for offline demos.",
+  "sources": [
+    "https://example.com/overview",
+    "https://example.com/facts"
+  ],
+  "tool_results": {
+    "calculator": {
+      "expression": "12 * 7",
+      "result": 84
+    },
+    "calculations": [
+      {
+        "expression": "12 * 7",
+        "result": 84
+      }
+    ],
+    "web_search": {
+      "query": "quantum computing",
+      "source_tool": "web_search",
+      "results": [
+        {
+          "title": "[MOCK] Overview of quantum computing",
+          "url": "https://example.com/overview",
+          "snippet": "Mock snippet: a short overview about quantum computing."
+        },
+        {
+          "title": "[MOCK] quantum computing - key facts",
+          "url": "https://example.com/facts",
+          "snippet": "Mock snippet: key facts and recent developments in quantum computing."
+        }
+      ]
+    }
+  },
+  "recovery_log": [],
+  "execution_log": [
+    {
+      "t": "11:34:44",
+      "event": "goal",
+      "goal": "Research quantum computing and calculate 12 * 7",
+      "planner": "heuristic"
+    },
+    {
+      "t": "11:34:44",
+      "event": "plan",
+      "steps": [
+        "1. Calculate 12 * 7 [calculator]",
+        "2. Search the web for 'quantum computing' [web_search]",
+        "3. Read the best search result for more detail [fetch_url]"
+      ]
+    },
+    {
+      "t": "11:34:44",
+      "event": "tool_call",
+      "step": 1,
+      "tool": "calculator",
+      "args": {
+        "expression": "12 * 7"
+      },
+      "attempt": 1
+    },
+    {
+      "t": "11:34:44",
+      "event": "observation",
+      "step": 1,
+      "status": "ok",
+      "summary": "12 * 7 = 84"
+    },
+    {
+      "t": "11:34:44",
+      "event": "tool_call",
+      "step": 2,
+      "tool": "web_search",
+      "args": {
+        "query": "quantum computing"
+      },
+      "attempt": 1
+    },
+    {
+      "t": "11:34:44",
+      "event": "observation",
+      "step": 2,
+      "status": "ok",
+      "summary": "2 results"
+    },
+    {
+      "t": "11:34:44",
+      "event": "tool_call",
+      "step": 3,
+      "tool": "fetch_url",
+      "args": {
+        "url": "https://example.com/overview"
+      },
+      "attempt": 1
+    },
+    {
+      "t": "11:34:44",
+      "event": "observation",
+      "step": 3,
+      "status": "ok",
+      "summary": "read 57 chars from https://example.com/overview"
+    }
+  ],
+  "duration_s": 0.0
+}

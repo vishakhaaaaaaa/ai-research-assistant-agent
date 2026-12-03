@@ -1,176 +1,75 @@
-# StudyBuddy AI — Research Assistant Agent
+# StudyBuddy AI - Research Assistant Agent
 
-A tool-using AI research assistant built with Python and Flask. StudyBuddy accepts a high-level goal, asks Gemini to create a structured plan, executes available tools, retries a failed web-search step once, and returns a structured execution report.
+An autonomous, tool-using agent. Give it a high-level goal; it **plans**, **calls tools**, **recovers from failures**, and returns a **structured report** (JSON + Markdown) with a full trace.
 
-<img width="942" height="412" alt="StudyBuddy interface" src="https://github.com/user-attachments/assets/fc156930-fafd-491f-81ef-b3d89074830b" />
-<img width="923" height="352" alt="StudyBuddy result" src="https://github.com/user-attachments/assets/d5086133-d034-47ab-86dc-c249a2562c76" />
-<img width="935" height="379" alt="StudyBuddy execution" src="https://github.com/user-attachments/assets/cf8ad9f1-eca3-4139-b9a2-bc247ff89d34" />
-<img width="909" height="428" alt="StudyBuddy report" src="https://github.com/user-attachments/assets/f6d6fec2-906a-4e43-b054-f2a234e699df" />
+![architecture](docs/architecture.png)
 
-## Features
+## What it does
 
-- Accepts a high-level user goal
-- Uses a Gemini-based planner to create a bounded plan of 2–5 steps
-- Selects from the available `web_search`, `calculator`, and `none` step types
-- Executes selected tools and records their outputs
-- Retries a failed web-search step once with an alternate query
-- Includes a controlled failure scenario for repeatable recovery testing
-- Produces a structured execution report with status and recovery information
-- Offers a Flask web interface and a terminal entry point
-
-## Tech Stack
-
-- Python
-- Google GenAI SDK (Gemini planning)
-- Flask, HTML, CSS, JavaScript
-- DuckDuckGo Search (`ddgs`)
-- Python `ast`-based safe calculator
-- pytest
-
-## Architecture
-
-```mermaid
-flowchart TD
-    U[User goal] --> UI[Web UI or CLI]
-    UI --> APP[Flask app or main.py]
-    APP --> AG[Agent: agent.py]
-    AG --> PL[Gemini planner: planner.py]
-    PL -->|Structured steps| AG
-    AG --> CAL[Calculator tool: tools.py]
-    AG --> WEB[Web search tool: tools.py]
-    CAL --> AG
-    WEB -->|Results or error| AG
-    AG -->|Retry once with alternate query| WEB
-    AG --> REP[Structured execution report]
-    REP --> UI
-```
-
-## Project Structure
-
-```text
-ai-research-assistant-agent/
-├── agent.py          # Plan execution, tool routing, recovery, report
-├── planner.py        # Gemini plan generation and plan validation
-├── tools.py          # Calculator and web-search tools
-├── main.py           # Terminal entry point
-├── app.py            # Flask web application
-├── templates/
-│   └── index.html    # Web interface
-├── test_agent.py     # Agent planning/execution/recovery tests
-├── test_tools.py     # Tool tests
-├── architecture.md   # Architecture notes
-├── design_notes.md   # Design write-up
-├── sample_runs.md    # Example runs and output
-├── requirements.txt
-└── .env.example
-```
+1. Takes a natural-language goal (web UI or CLI).
+2. **Plans**: decomposes it into ordered steps (Gemini LLM if `GEMINI_API_KEY` is set, otherwise a deterministic heuristic planner). LLM output is schema-validated; invalid plans fall back automatically.
+3. **Acts** with 4 tools: `calculator` (AST-based, no `eval`), `web_search` (DuckDuckGo), `fetch_url` (reads a page, SSRF-guarded), `wikipedia_summary`.
+4. **Self-corrects**:
+   - transient error (timeout) -> retry with backoff
+   - empty / failed result -> replan: rephrase query, then switch tool (web search -> Wikipedia)
+   - optional step fails -> continue gracefully; required step unrecoverable -> reported as `partial`/`failed`, never hidden
+   - vague goal -> `needs_clarification` instead of guessing
+5. **Reports**: status, plan, per-step attempts/errors, timestamped trace, recovery log, final answer, sources.
 
 ## Setup
 
-### 1. Install dependencies
-
 ```bash
+git clone https://github.com/vishakhaaaaaaa/ai-research-assistant-agent.git
+cd ai-research-assistant-agent
 pip install -r requirements.txt
+export GEMINI_API_KEY=your_key   # optional; without it the heuristic planner is used
 ```
 
-### 2. Configure Gemini
-
-Create a local `.env` file from the example and add your own API key:
+### Run
 
 ```bash
-cp .env.example .env
+python app.py                                        # web UI at http://127.0.0.1:5000
+python main.py "Research quantum computing and calculate 12 * 7"   # CLI (live trace)
+python main.py "..." --json                          # JSON report
+python run_samples.py                                # regenerate samples/ (live)
+pytest -q                                            # tests (no internet needed)
 ```
 
-Then set `GEMINI_API_KEY` in `.env`. The default model is `gemini-2.5-flash`; you can override it with `GEMINI_MODEL`.
+In GitHub Codespaces, open the **Ports** tab for port 5000.
 
-**Never commit your real `.env` file or API key.**
+### Deliberate failure demos
 
-### 3. Run tests
+Add a phrase to any goal. A real `TimeoutError` is injected into the tool call path:
 
-```bash
-pytest -v
+| Phrase | What happens |
+|---|---|
+| `simulate failure` | first `web_search` times out -> **retry** succeeds |
+| `simulate hard failure` | search fails 4x -> retries exhausted -> **rephrased query** fails -> **Wikipedia fallback** succeeds |
+
+### Offline mode
+
+`AGENT_MOCK=1` swaps network tools for placeholder data (see `mock_backend.py`). It exists only for tests/demos without internet; outputs are labelled `[MOCK]`.
+
+## Layout
+
+```
+app.py            Flask API (/run-agent)         planner.py   LLM + heuristic planners
+agent.py          control loop, retries, report  tools.py     tool implementations + registry
+main.py           CLI                            mock_backend.py  offline stubs
+run_samples.py    makes samples/*                test_*.py    pytest suite
+docs/             architecture diagram           WRITEUP.md   design decisions & limitations
 ```
 
-### 4. Run from the terminal
+## Assumptions
 
-```bash
-python main.py
-```
-
-Enter a goal when prompted.
-
-### 5. Run the web app
-
-```bash
-python app.py
-```
-
-Open `http://127.0.0.1:5000`. In GitHub Codespaces, open the **Ports** tab and use the forwarded port 5000 link.
-
-## Example Goals
-
-**Calculator**
-
-```text
-Calculate 125 * 8
-```
-
-**Web research**
-
-```text
-Research recent Java programming trends and provide source URLs.
-```
-
-**Multiple tools**
-
-```text
-Research Java programming and calculate 15 + 25.
-```
-
-**Recovery demonstration**
-
-```text
-Test recovery: research the latest Java trends and provide a short report.
-```
-
-The recovery example triggers a controlled search failure, then the agent retries once with an alternate query. Recovery details are included in the execution report.
-
-## Agent Workflow
-
-1. Receive and validate the user's goal.
-2. Generate and validate a structured plan with Gemini.
-3. Print the plan as a visible execution trace.
-4. Route each step to the selected tool.
-5. Capture tool outputs and handle failures.
-6. Retry a failed search once with an alternate query.
-7. Return a structured report with task results, status, and recovery log.
-
-## Design Decisions
-
-- Gemini creates a bounded plan; the agent validates tool names and required step fields before execution.
-- Tool implementations are separated from orchestration to keep the agent modular and testable.
-- The planner uses a structured JSON response schema.
-- A single retry keeps recovery bounded and avoids unending loops.
-- Controlled failure injection makes the recovery path reproducible in tests and demos.
+- DuckDuckGo (via `ddgs`) and Wikipedia are the live data sources; no dataset is used.
+- Without an API key the "summary" is extractive (snippets as retrieved), not an LLM-written answer.
+- The Gemini path is schema-validated and unit-tested with a fake model; run it with your own key.
 
 ## Limitations
 
-- The planner requires a valid Gemini API key and an available model/API quota.
-- Only the calculator, web search, and no-tool step types are supported.
-- Search results can be incomplete, outdated, or irrelevant; source relevance should be reviewed.
-- Recovery currently retries web search once and is demonstrated with a controlled failure.
-- The agent does not guarantee exhaustive research or expert-verified conclusions.
-
-## Tests
-
-Run `pytest -v` to execute the automated tests. The test suite covers tool routing, successful execution, recovery retry behavior, partial failures, and empty-goal handling.
-
-## Design Documents and Example Runs
-
-- [Architecture](architecture.md)
-- [Design notes](design_notes.md)
-- [Sample runs](sample_runs.md)
+See [WRITEUP.md](WRITEUP.md).
 
 ## Author
 
-Vishakha — [GitHub](https://github.com/vishakhabtcsai26)
+Vishakha - [vishakhabtcsai26](https://github.com/vishakhabtcsai26)
